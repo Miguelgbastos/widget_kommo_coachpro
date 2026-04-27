@@ -1,0 +1,10 @@
+{
+  "widget": {
+    "name": "Coach Pro AI",
+    "short_description": "Gerente comercial con IA",
+    "description": "Análisis estratégico de atención para mayor conversión."
+  },
+  "settings": {
+    "webhook_url": "URL del webhook (n8n)"
+  }
+}

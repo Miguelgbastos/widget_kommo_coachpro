@@ -1,0 +1,127 @@
+define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
+    var EVT_NS = '.coachprowidget';
+
+    function escapeHtml(value) {
+        if (value == null) {
+            return '';
+        }
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    var CustomWidget = function() {
+        var self = this;
+        this.callbacks = {
+            render: function() {
+                self.render_template({
+                    caption: { class_name: 'wt-widget-caption' },
+                    body: '',
+                    render: '<div style="padding: 15px; background: #fff; border: 1px solid #e1e1e1; border-radius: 8px; font-family: sans-serif;">' +
+                            '<h4 style="color: #00aeef; margin: 0 0 10px 0; display: flex; align-items: center;">🚀 Coach Pro AI</h4>' +
+                            '<div id="wt-analysis-result" style="font-size: 13px; color: #333; line-height: 1.4;">' +
+                            'Clique para gerar a estratégia de venda para este lead.</div>' +
+                            '<button id="wt-btn-analyze" type="button" style="width: 100%; margin-top: 15px; padding: 12px; background: #1a1a1a; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px; letter-spacing: 0.5px;">' +
+                            'ANALISAR AGORA</button></div>'
+                }, {});
+                return true;
+            },
+            init: function() { return true; },
+            bind_actions: function() {
+                $(document)
+                    .off('click' + EVT_NS, '#wt-btn-analyze')
+                    .on('click' + EVT_NS, '#wt-btn-analyze', function() {
+                    var $btn = $(this);
+                    var $resultDiv = $('#wt-analysis-result');
+                    var leadId = AMOCRM.data.current_card.id;
+                    var webhookUrl = self.get_settings().webhook_url;
+
+                    if (!webhookUrl) {
+                        $resultDiv.html('<b style="color:red;">Erro: Configure a URL do Webhook nas configurações do widget.</b>');
+                        return;
+                    }
+
+                    $btn.text('⏳ ESCANEANDO...').prop('disabled', true).css('opacity', '0.7');
+                    $resultDiv.html('<div style="text-align:center; padding: 20px;">Lendo conversa visível na tela...</div>');
+
+                    var feedElement = document.querySelector('.js-card-feed, .feed__list, .js-feed-container, .card-main-feed, #feed-container');
+                    var historico_texto = feedElement ? feedElement.innerText : '';
+
+                    if (!historico_texto || historico_texto.length < 10) {
+                        $resultDiv.html('<b style="color:orange;">Aviso:</b> Nenhuma conversa de chat foi encontrada na tela atual. Role a tela para cima e tente novamente.');
+                        $btn.text('ANALISAR AGORA').prop('disabled', false).css('opacity', '1');
+                        return;
+                    }
+
+                    $.ajax({
+                        url: webhookUrl,
+                        method: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify({ lead_id: leadId, historico_bruto: historico_texto }),
+                        success: function(res) {
+                            try {
+                                var data = typeof res === 'string' ? JSON.parse(res) : res;
+
+                                if (data.perfil_disc || (data.output && typeof data.output === 'object' && data.output.perfil_disc)) {
+                                    var output = data.perfil_disc ? data : (data.output || {});
+                                    var bant = output.bant || {};
+                                    var perfil = escapeHtml(output.perfil_disc || 'N/A');
+                                    var budget = escapeHtml(bant.budget != null ? bant.budget : 'N/A');
+                                    var authority = escapeHtml(bant.authority != null ? bant.authority : 'N/A');
+                                    var need = escapeHtml(bant.need != null ? bant.need : 'N/A');
+                                    var timeline = escapeHtml(bant.timeline != null ? bant.timeline : 'N/A');
+                                    var dorReal = escapeHtml(output.dor_real || 'N/A');
+                                    var erros = escapeHtml(output.erros_conversao || 'Nenhum identificado.');
+                                    var proxima = escapeHtml(output.proxima_acao || 'Avance a negociação.');
+
+                                    var html = '<div style="margin-top:10px;">' +
+                                        '<div style="background:#f4f7f9; border-radius:4px; padding:8px; margin-bottom:8px; border-left:3px solid #00aeef;">' +
+                                        '<small style="text-transform:uppercase; color:#666; font-weight:bold; font-size:10px;">Perfil DISC</small><br>' +
+                                        '<b>' + perfil + '</b></div>' +
+
+                                        '<div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px; margin-bottom:8px;">' +
+                                        '<div style="background:#f0f7ff; padding:5px; border-radius:4px; font-size:11px;"><b>Budget:</b> ' + budget + '</div>' +
+                                        '<div style="background:#f0f7ff; padding:5px; border-radius:4px; font-size:11px;"><b>Authority:</b> ' + authority + '</div>' +
+                                        '<div style="background:#f0f7ff; padding:5px; border-radius:4px; font-size:11px;"><b>Need:</b> ' + need + '</div>' +
+                                        '<div style="background:#f0f7ff; padding:5px; border-radius:4px; font-size:11px;"><b>Timeline:</b> ' + timeline + '</div>' +
+                                        '</div>' +
+
+                                        '<div style="margin-bottom:8px; font-size:12px;"><b>Dor Real:</b><br>' + dorReal + '</div>' +
+
+                                        '<div style="background:#fff0f5; padding:8px; border-radius:4px; margin-bottom:8px; border:1px solid #ffccd5; font-size:12px;">' +
+                                        '<b style="color:#e00064;">⚠️ Erros de Conversão:</b><br> ' + erros + '</div>' +
+
+                                        '<div style="background:#e6fffa; padding:10px; border-radius:4px; border:1px solid #b2f5ea; font-size:12px;">' +
+                                        '<b style="color:#2c7a7b;">🚀 Próxima Ação de Ouro:</b><br>' + proxima + '</div>' +
+                                        '</div>';
+                                    $resultDiv.html(html);
+                                } else {
+                                    var raw = data.output != null ? data.output : (data.text != null ? data.text : (typeof res === 'string' ? res : JSON.stringify(res)));
+                                    var fallbackText = escapeHtml(typeof raw === 'object' ? JSON.stringify(raw) : raw);
+                                    $resultDiv.html('<div style="margin-top:10px; font-size: 13px; white-space: pre-wrap; word-break: break-word;">' + fallbackText + '</div>');
+                                }
+                            } catch (e) {
+                                var safe = typeof res === 'string' ? res : JSON.stringify(res);
+                                $resultDiv.html('<div style="margin-top:10px; font-size: 13px; white-space: pre-wrap; word-break: break-word;">' + escapeHtml(safe) + '</div>');
+                            }
+                        },
+                        error: function() { $resultDiv.html('<b style="color:red;">Erro no Webhook. O n8n está rodando?</b>'); },
+                        complete: function() { $btn.text('REANALISAR').prop('disabled', false).css('opacity', '1'); }
+                    });
+                });
+                return true;
+            },
+            settings: function() { return true; },
+            onSave: function() { return true; },
+            destroy: function() {
+                $(document).off('click' + EVT_NS, '#wt-btn-analyze');
+                return true;
+            }
+        };
+        return this;
+    };
+    return CustomWidget;
+});

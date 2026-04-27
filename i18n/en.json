@@ -1,0 +1,10 @@
+{
+  "widget": {
+    "name": "Coach Pro AI",
+    "short_description": "AI sales manager",
+    "description": "Strategic analysis of conversations for higher conversion."
+  },
+  "settings": {
+    "webhook_url": "Webhook URL (n8n)"
+  }
+}
