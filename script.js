@@ -37,7 +37,9 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
                     var $btn = $(this);
                     var $resultDiv = $('#wt-analysis-result');
                     var leadId = AMOCRM.data.current_card.id;
-                    var webhookUrl = self.get_settings().webhook_url;
+                    var settings = self.get_settings();
+                    var webhookUrl = settings.webhook_url;
+                    var apiKey = settings.api_key;
 
                     if (!webhookUrl) {
                         $resultDiv.html('<b style="color:red;">Erro: Configure a URL do Webhook nas configurações do widget.</b>');
@@ -49,6 +51,7 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
 
                     var feedElement = document.querySelector('.js-card-feed, .feed__list, .js-feed-container, .card-main-feed, #feed-container');
                     var historico_texto = feedElement ? feedElement.innerText : '';
+                    historico_texto = historico_texto.replace(/\u0000/g, '').trim();
 
                     if (!historico_texto || historico_texto.length < 10) {
                         $resultDiv.html('<b style="color:orange;">Aviso:</b> Nenhuma conversa de chat foi encontrada na tela atual. Role a tela para cima e tente novamente.');
@@ -56,10 +59,17 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
                         return;
                     }
 
+                    var headers = {};
+                    if (apiKey && String(apiKey).trim()) {
+                        headers['x-coachpro-key'] = String(apiKey).trim();
+                    }
+
                     $.ajax({
                         url: webhookUrl,
                         method: 'POST',
                         contentType: 'application/json',
+                        headers: headers,
+                        timeout: 45000,
                         data: JSON.stringify({ lead_id: leadId, historico_bruto: historico_texto }),
                         success: function(res) {
                             try {
@@ -98,17 +108,42 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
                                         '<b style="color:#2c7a7b;">🚀 Próxima Ação de Ouro:</b><br>' + proxima + '</div>' +
                                         '</div>';
                                     $resultDiv.html(html);
+                                    if (data.fallback_used) {
+                                        $resultDiv.prepend(
+                                            '<div style="margin-bottom:8px;padding:8px;border:1px solid #f6ad55;background:#fffaf0;border-radius:4px;font-size:11px;color:#9c4221;">' +
+                                            'Analise retornada em modo fallback (alta demanda temporaria da IA).' +
+                                            '</div>'
+                                        );
+                                    }
                                 } else {
                                     var raw = data.output != null ? data.output : (data.text != null ? data.text : (typeof res === 'string' ? res : JSON.stringify(res)));
                                     var fallbackText = escapeHtml(typeof raw === 'object' ? JSON.stringify(raw) : raw);
                                     $resultDiv.html('<div style="margin-top:10px; font-size: 13px; white-space: pre-wrap; word-break: break-word;">' + fallbackText + '</div>');
+                                    if (data.fallback_used) {
+                                        $resultDiv.prepend(
+                                            '<div style="margin-bottom:8px;padding:8px;border:1px solid #f6ad55;background:#fffaf0;border-radius:4px;font-size:11px;color:#9c4221;">' +
+                                            'Analise retornada em modo fallback (alta demanda temporaria da IA).' +
+                                            '</div>'
+                                        );
+                                    }
                                 }
                             } catch (e) {
                                 var safe = typeof res === 'string' ? res : JSON.stringify(res);
                                 $resultDiv.html('<div style="margin-top:10px; font-size: 13px; white-space: pre-wrap; word-break: break-word;">' + escapeHtml(safe) + '</div>');
                             }
                         },
-                        error: function() { $resultDiv.html('<b style="color:red;">Erro no Webhook. O n8n está rodando?</b>'); },
+                        error: function(xhr, status) {
+                            if (status === 'timeout') {
+                                $resultDiv.html('<b style="color:orange;">A analise demorou alem do limite do widget. Tente novamente.</b>');
+                                return;
+                            }
+
+                            var msg = 'Erro ao chamar o Coach Pro API. Verifique URL, CORS e autenticacao.';
+                            if (xhr && xhr.responseJSON && xhr.responseJSON.error) {
+                                msg += '<br><small>' + escapeHtml(xhr.responseJSON.error) + '</small>';
+                            }
+                            $resultDiv.html('<b style="color:red;">' + msg + '</b>');
+                        },
                         complete: function() { $btn.text('REANALISAR').prop('disabled', false).css('opacity', '1'); }
                     });
                 });

@@ -17,6 +17,11 @@
       "name": "settings.webhook_url",
       "type": "text",
       "required": true
+    },
+    "api_key": {
+      "name": "settings.api_key",
+      "type": "text",
+      "required": false
     }
   }
 }
