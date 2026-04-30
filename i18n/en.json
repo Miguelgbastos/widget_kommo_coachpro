@@ -5,6 +5,7 @@
     "description": "Strategic analysis of conversations for higher conversion."
   },
   "settings": {
-    "webhook_url": "Webhook URL (n8n)"
+    "webhook_url": "API URL (Coach Pro)",
+    "api_key": "API key (optional, x-coachpro-key header)"
   }
 }

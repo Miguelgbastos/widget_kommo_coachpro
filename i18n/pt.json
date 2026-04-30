@@ -5,6 +5,7 @@
     "description": "Análise estratégica de atendimentos para alta conversão."
   },
   "settings": {
-    "webhook_url": "URL do webhook (n8n)"
+    "webhook_url": "URL da API (Coach Pro)",
+    "api_key": "Chave de API (opcional, header x-coachpro-key)"
   }
 }
