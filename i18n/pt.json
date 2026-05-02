@@ -5,12 +5,12 @@
     "description": "Análise estratégica de atendimentos para alta conversão."
   },
   "settings": {
-    "user_id": "User ID (UUID no app, obrigatorio para persistencia)",
-    "workspace_id": "Workspace ID (opcional, fallback no backend)",
     "webhook_url": "URL da API (Coach Pro)",
-    "auth_bootstrap_url": "URL de bootstrap auth (token temporario)",
-    "integration_code": "Codigo da integracao (ex: coachpro_widget)",
-    "widget_secret": "Segredo do widget para assinatura (opcional)",
-    "api_key": "API key fallback (opcional)"
+    "supabase_url": "Supabase URL",
+    "supabase_anon_key": "Supabase Anon Key",
+    "auth_email": "E-mail para autenticacao",
+    "auth_password": "Senha para autenticacao",
+    "api_key": "API key fallback legado (opcional)",
+    "user_id": "User ID legado (opcional, fallback sem JWT)"
   }
 }

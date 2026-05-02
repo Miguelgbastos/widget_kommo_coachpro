@@ -13,57 +13,51 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
             .replace(/'/g, '&#39;');
     }
 
-    function randomNonce() {
-        return String(Date.now()) + '-' + String(Math.random()).slice(2, 12);
-    }
+    function supabasePasswordLogin(opts, onSuccess, onError) {
+        var supabaseUrl = String(opts.supabaseUrl || '').replace(/\/+$/, '');
+        var anonKey = String(opts.anonKey || '');
+        var email = String(opts.email || '');
+        var password = String(opts.password || '');
 
-    function getKommoContext() {
-        var accountId = '';
-        var userId = '';
+        $.ajax({
+            url: supabaseUrl + '/auth/v1/token?grant_type=password',
+            method: 'POST',
+            contentType: 'application/json',
+            timeout: 15000,
+            headers: {
+                apikey: anonKey,
+                Authorization: 'Bearer ' + anonKey
+            },
+            data: JSON.stringify({
+                email: email,
+                password: password
+            }),
+            success: function(res) {
+                var data = typeof res === 'string' ? JSON.parse(res) : res;
+                var accessToken = data && data.access_token ? String(data.access_token) : '';
+                var tokenType = data && data.token_type ? String(data.token_type) : 'Bearer';
+                var userId = data && data.user && data.user.id ? String(data.user.id) : '';
 
-        try {
-            if (AMOCRM && AMOCRM.constant) {
-                var account = AMOCRM.constant('account');
-                var user = AMOCRM.constant('user');
-                accountId = account && account.id ? String(account.id) : '';
-                userId = user && user.id ? String(user.id) : '';
+                if (!accessToken) {
+                    onError('Login Supabase sem access_token.');
+                    return;
+                }
+
+                onSuccess({
+                    accessToken: accessToken,
+                    tokenType: tokenType,
+                    userId: userId
+                });
+            },
+            error: function(xhr) {
+                var msg = 'Falha no login Supabase (email/senha).';
+                if (xhr && xhr.responseJSON && xhr.responseJSON.msg) {
+                    msg += ' ' + xhr.responseJSON.msg;
+                } else if (xhr && xhr.responseJSON && xhr.responseJSON.error_description) {
+                    msg += ' ' + xhr.responseJSON.error_description;
+                }
+                onError(msg);
             }
-        } catch (e) {}
-
-        return {
-            accountId: accountId,
-            userId: userId
-        };
-    }
-
-    function computeHmacSha256(secret, message, onDone) {
-        if (!secret || !window.crypto || !window.crypto.subtle || typeof TextEncoder === 'undefined') {
-            onDone('');
-            return;
-        }
-
-        var encoder = new TextEncoder();
-        var keyData = encoder.encode(secret);
-        var msgData = encoder.encode(message);
-
-        window.crypto.subtle.importKey(
-            'raw',
-            keyData,
-            { name: 'HMAC', hash: 'SHA-256' },
-            false,
-            ['sign']
-        ).then(function(key) {
-            return window.crypto.subtle.sign('HMAC', key, msgData);
-        }).then(function(signature) {
-            var bytes = new Uint8Array(signature);
-            var hex = '';
-            for (var i = 0; i < bytes.length; i++) {
-                var part = bytes[i].toString(16);
-                hex += part.length === 1 ? '0' + part : part;
-            }
-            onDone(hex);
-        }).catch(function() {
-            onDone('');
         });
     }
 
@@ -93,19 +87,25 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
                     var leadId = AMOCRM.data.current_card.id;
                     var settings = self.get_settings();
                     var userId = settings.user_id ? String(settings.user_id).trim() : '';
-                    var workspaceId = settings.workspace_id ? String(settings.workspace_id).trim() : '';
                     var webhookUrl = settings.webhook_url;
                     var apiKey = settings.api_key ? String(settings.api_key).trim() : '';
-                    var authBootstrapUrl = settings.auth_bootstrap_url ? String(settings.auth_bootstrap_url).trim() : '';
-                    var integrationCode = settings.integration_code ? String(settings.integration_code).trim() : 'coachpro_widget';
-                    var widgetSecret = settings.widget_secret ? String(settings.widget_secret).trim() : '';
+                    var supabaseUrl = settings.supabase_url ? String(settings.supabase_url).trim() : '';
+                    var supabaseAnonKey = settings.supabase_anon_key ? String(settings.supabase_anon_key).trim() : '';
+                    var authEmail = settings.auth_email ? String(settings.auth_email).trim() : '';
+                    var authPassword = settings.auth_password ? String(settings.auth_password).trim() : '';
+                    var hasAnySupabaseField = !!(supabaseUrl || supabaseAnonKey || authEmail || authPassword);
+                    var hasSupabaseAuthConfig = !!(supabaseUrl && supabaseAnonKey && authEmail && authPassword);
 
                     if (!webhookUrl) {
                         $resultDiv.html('<b style="color:red;">Erro: Configure a URL do Webhook nas configurações do widget.</b>');
                         return;
                     }
-                    if (!userId && !authBootstrapUrl) {
-                        $resultDiv.html('<b style="color:red;">Erro: Configure User ID ou auth_bootstrap_url para identificar o usuario no app.</b>');
+                    if (hasAnySupabaseField && !hasSupabaseAuthConfig) {
+                        $resultDiv.html('<b style="color:red;">Erro: preencha Supabase URL, Supabase Anon Key, e-mail e senha para autenticar via JWT.</b>');
+                        return;
+                    }
+                    if (!hasSupabaseAuthConfig && !apiKey && !userId) {
+                        $resultDiv.html('<b style="color:red;">Erro: configure autenticacao (Supabase email/senha) ou fallback legado (api_key/user_id).</b>');
                         return;
                     }
 
@@ -244,13 +244,11 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
                         }
 
                         if (!payload.user_id) {
-                            $resultDiv.html('<b style="color:red;">Erro: nenhum user_id resolvido para persistencia. Configure user_id ou auth_bootstrap_url.</b>');
-                            $btn.text('ANALISAR AGORA').prop('disabled', false).css('opacity', '1');
-                            return;
-                        }
-
-                        if (workspaceId) {
-                            payload.workspace_id = workspaceId;
+                            if (!analyzeHeaders.Authorization) {
+                                $resultDiv.html('<b style="color:red;">Erro: sem JWT e sem user_id legado para vincular a persistencia.</b>');
+                                $btn.text('ANALISAR AGORA').prop('disabled', false).css('opacity', '1');
+                                return;
+                            }
                         }
 
                         $.ajax({
@@ -277,60 +275,20 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
                         });
                     }
 
-                    if (authBootstrapUrl) {
-                        var context = getKommoContext();
-                        var bootstrapTimestamp = Date.now();
-                        var bootstrapNonce = randomNonce();
-                        var signatureBase = [
-                            context.accountId || '',
-                            context.userId || '',
-                            integrationCode,
-                            String(bootstrapTimestamp),
-                            bootstrapNonce
-                        ].join(':');
-
-                        computeHmacSha256(widgetSecret, signatureBase, function(signature) {
-                            var bootstrapPayload = {
-                                kommo_account_id: context.accountId || '',
-                                kommo_user_id: context.userId || '',
-                                integration_code: integrationCode,
-                                timestamp: bootstrapTimestamp,
-                                nonce: bootstrapNonce
+                    if (hasSupabaseAuthConfig) {
+                        supabasePasswordLogin({
+                            supabaseUrl: supabaseUrl,
+                            anonKey: supabaseAnonKey,
+                            email: authEmail,
+                            password: authPassword
+                        }, function(authData) {
+                            var authHeaders = {
+                                Authorization: (authData.tokenType || 'Bearer') + ' ' + authData.accessToken
                             };
-                            if (signature) {
-                                bootstrapPayload.signature = signature;
-                            }
-
-                            $.ajax({
-                                url: authBootstrapUrl,
-                                method: 'POST',
-                                contentType: 'application/json',
-                                timeout: 15000,
-                                data: JSON.stringify(bootstrapPayload),
-                                success: function(authRes) {
-                                    var authData = typeof authRes === 'string' ? JSON.parse(authRes) : authRes;
-                                    if (!authData || !authData.access_token) {
-                                        $resultDiv.html('<b style="color:red;">Falha no bootstrap de autenticacao: resposta sem access_token.</b>');
-                                        $btn.text('ANALISAR AGORA').prop('disabled', false).css('opacity', '1');
-                                        return;
-                                    }
-
-                                    var tokenType = authData.token_type ? String(authData.token_type) : 'Bearer';
-                                    var authHeaders = {
-                                        Authorization: tokenType + ' ' + String(authData.access_token)
-                                    };
-
-                                    runAnalyze(authHeaders, authData.user_id || userId);
-                                },
-                                error: function(xhr) {
-                                    var authMsg = 'Erro no bootstrap de autenticacao do widget.';
-                                    if (xhr && xhr.responseJSON && xhr.responseJSON.error) {
-                                        authMsg += '<br><small>' + escapeHtml(xhr.responseJSON.error) + '</small>';
-                                    }
-                                    $resultDiv.html('<b style="color:red;">' + authMsg + '</b>');
-                                    $btn.text('ANALISAR AGORA').prop('disabled', false).css('opacity', '1');
-                                }
-                            });
+                            runAnalyze(authHeaders, authData.userId || userId);
+                        }, function(authErrorMessage) {
+                            $resultDiv.html('<b style="color:red;">' + escapeHtml(authErrorMessage) + '</b>');
+                            $btn.text('ANALISAR AGORA').prop('disabled', false).css('opacity', '1');
                         });
                     } else {
                         runAnalyze(headers, userId);

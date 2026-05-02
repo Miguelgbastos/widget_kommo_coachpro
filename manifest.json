@@ -13,38 +13,38 @@
     "lcard-1"
   ],
   "settings": {
-    "user_id": {
-      "name": "settings.user_id",
-      "type": "text",
-      "required": false
-    },
-    "workspace_id": {
-      "name": "settings.workspace_id",
-      "type": "text",
-      "required": false
-    },
     "webhook_url": {
       "name": "settings.webhook_url",
       "type": "text",
       "required": true
     },
-    "auth_bootstrap_url": {
-      "name": "settings.auth_bootstrap_url",
+    "supabase_url": {
+      "name": "settings.supabase_url",
       "type": "text",
       "required": false
     },
-    "integration_code": {
-      "name": "settings.integration_code",
+    "supabase_anon_key": {
+      "name": "settings.supabase_anon_key",
       "type": "text",
       "required": false
     },
-    "widget_secret": {
-      "name": "settings.widget_secret",
+    "auth_email": {
+      "name": "settings.auth_email",
+      "type": "text",
+      "required": false
+    },
+    "auth_password": {
+      "name": "settings.auth_password",
       "type": "text",
       "required": false
     },
     "api_key": {
       "name": "settings.api_key",
+      "type": "text",
+      "required": false
+    },
+    "user_id": {
+      "name": "settings.user_id",
       "type": "text",
       "required": false
     }

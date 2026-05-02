@@ -5,12 +5,12 @@
     "description": "Strategic analysis of conversations for higher conversion."
   },
   "settings": {
-    "user_id": "User ID (app UUID, required for persistence)",
-    "workspace_id": "Workspace ID (optional backend fallback)",
     "webhook_url": "API URL (Coach Pro)",
-    "auth_bootstrap_url": "Auth bootstrap URL (temporary token)",
-    "integration_code": "Integration code (e.g. coachpro_widget)",
-    "widget_secret": "Widget secret for signature (optional)",
-    "api_key": "Fallback API key (optional)"
+    "supabase_url": "Supabase URL",
+    "supabase_anon_key": "Supabase Anon Key",
+    "auth_email": "Authentication email",
+    "auth_password": "Authentication password",
+    "api_key": "Legacy fallback API key (optional)",
+    "user_id": "Legacy user ID fallback (optional, no JWT mode)"
   }
 }
