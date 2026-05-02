@@ -38,11 +38,17 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
                     var $resultDiv = $('#wt-analysis-result');
                     var leadId = AMOCRM.data.current_card.id;
                     var settings = self.get_settings();
+                    var userId = settings.user_id ? String(settings.user_id).trim() : '';
+                    var workspaceId = settings.workspace_id ? String(settings.workspace_id).trim() : '';
                     var webhookUrl = settings.webhook_url;
                     var apiKey = settings.api_key;
 
                     if (!webhookUrl) {
                         $resultDiv.html('<b style="color:red;">Erro: Configure a URL do Webhook nas configurações do widget.</b>');
+                        return;
+                    }
+                    if (!userId && !workspaceId) {
+                        $resultDiv.html('<b style="color:red;">Erro: Configure User ID (ou Workspace ID) para permitir persistencia da analise no app.</b>');
                         return;
                     }
 
@@ -61,7 +67,32 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
 
                     var headers = {};
                     if (apiKey && String(apiKey).trim()) {
+                        headers.Authorization = 'Bearer ' + String(apiKey).trim();
                         headers['x-coachpro-key'] = String(apiKey).trim();
+                    }
+
+                    var analysisTriggeredAt = new Date().toISOString();
+                    var idempotencyKey = 'kommo:' + leadId + ':' + analysisTriggeredAt;
+                    var leadName = '';
+                    if (AMOCRM && AMOCRM.data && AMOCRM.data.current_card && AMOCRM.data.current_card.name) {
+                        leadName = AMOCRM.data.current_card.name;
+                    }
+                    if (!leadName) {
+                        leadName = 'Lead ' + leadId;
+                    }
+
+                    var payload = {
+                        lead_id: leadId,
+                        historico_bruto: historico_texto,
+                        idempotency_key: idempotencyKey,
+                        lead_name: leadName,
+                        analysis_triggered_at: analysisTriggeredAt
+                    };
+                    if (userId) {
+                        payload.user_id = userId;
+                    }
+                    if (workspaceId) {
+                        payload.workspace_id = workspaceId;
                     }
 
                     $.ajax({
@@ -70,7 +101,7 @@ define(['jquery', 'underscore', 'twigjs'], function($, _, Twig) {
                         contentType: 'application/json',
                         headers: headers,
                         timeout: 45000,
-                        data: JSON.stringify({ lead_id: leadId, historico_bruto: historico_texto }),
+                        data: JSON.stringify(payload),
                         success: function(res) {
                             try {
                                 var data = typeof res === 'string' ? JSON.parse(res) : res;

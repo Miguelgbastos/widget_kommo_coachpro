@@ -13,6 +13,16 @@
     "lcard-1"
   ],
   "settings": {
+    "user_id": {
+      "name": "settings.user_id",
+      "type": "text",
+      "required": true
+    },
+    "workspace_id": {
+      "name": "settings.workspace_id",
+      "type": "text",
+      "required": false
+    },
     "webhook_url": {
       "name": "settings.webhook_url",
       "type": "text",

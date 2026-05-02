@@ -5,6 +5,8 @@
     "description": "Análisis estratégico de atención para mayor conversión."
   },
   "settings": {
+    "user_id": "User ID (UUID en app, obligatorio para persistencia)",
+    "workspace_id": "Workspace ID (opcional, fallback en backend)",
     "webhook_url": "URL de la API (Coach Pro)",
     "api_key": "Clave API (opcional, encabezado x-coachpro-key)"
   }
