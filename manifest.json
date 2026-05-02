@@ -16,7 +16,7 @@
     "user_id": {
       "name": "settings.user_id",
       "type": "text",
-      "required": true
+      "required": false
     },
     "workspace_id": {
       "name": "settings.workspace_id",
@@ -27,6 +27,21 @@
       "name": "settings.webhook_url",
       "type": "text",
       "required": true
+    },
+    "auth_bootstrap_url": {
+      "name": "settings.auth_bootstrap_url",
+      "type": "text",
+      "required": false
+    },
+    "integration_code": {
+      "name": "settings.integration_code",
+      "type": "text",
+      "required": false
+    },
+    "widget_secret": {
+      "name": "settings.widget_secret",
+      "type": "text",
+      "required": false
     },
     "api_key": {
       "name": "settings.api_key",

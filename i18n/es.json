@@ -8,6 +8,9 @@
     "user_id": "User ID (UUID en app, obligatorio para persistencia)",
     "workspace_id": "Workspace ID (opcional, fallback en backend)",
     "webhook_url": "URL de la API (Coach Pro)",
-    "api_key": "Clave API (opcional, encabezado x-coachpro-key)"
+    "auth_bootstrap_url": "URL bootstrap auth (token temporal)",
+    "integration_code": "Codigo de integracion (ej: coachpro_widget)",
+    "widget_secret": "Secreto del widget para firma (opcional)",
+    "api_key": "API key fallback (opcional)"
   }
 }
