@@ -3,50 +3,30 @@
     "name": "widget.name",
     "description": "widget.description",
     "short_description": "widget.short_description",
-    "version": "2.0.0",
+    "version": "2.5.2",
     "interface_version": 2,
     "init_once": false,
     "locale": ["pt", "en", "es"],
-    "installation": true
+    "installation": true,
+    "support": {
+      "link": "https://coachpro.ia.br/contato",
+      "email": "suporte@coachpro.ia.br"
+    }
   },
-  "locations": [
-    "lcard-1"
-  ],
+  "locations": ["lcard-1", "settings", "advanced_settings"],
   "settings": {
-    "webhook_url": {
-      "name": "settings.webhook_url",
+    "kommo_instance_webhook_url": {
+      "name": "settings.kommo_instance_webhook_url",
       "type": "text",
       "required": true
     },
-    "supabase_url": {
-      "name": "settings.supabase_url",
-      "type": "text",
-      "required": false
-    },
-    "supabase_anon_key": {
-      "name": "settings.supabase_anon_key",
-      "type": "text",
-      "required": false
-    },
-    "auth_email": {
-      "name": "settings.auth_email",
-      "type": "text",
-      "required": false
-    },
-    "auth_password": {
-      "name": "settings.auth_password",
-      "type": "text",
-      "required": false
-    },
-    "api_key": {
-      "name": "settings.api_key",
-      "type": "text",
-      "required": false
-    },
-    "user_id": {
-      "name": "settings.user_id",
-      "type": "text",
+    "coachpro_auth": {
+      "name": "settings.coachpro_auth",
+      "type": "custom",
       "required": false
     }
+  },
+  "advanced": {
+    "title": "advanced.title"
   }
 }

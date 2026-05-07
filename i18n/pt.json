@@ -2,15 +2,13 @@
   "widget": {
     "name": "Coach Pro AI",
     "short_description": "Gerente comercial com IA",
-    "description": "Análise estratégica de atendimentos para alta conversão."
+    "description": "Análise no cartão do lead com autenticação dupla: login Coach Pro + OAuth Kommo nas Configurações da integração."
   },
   "settings": {
-    "webhook_url": "URL da API (Coach Pro)",
-    "supabase_url": "Supabase URL",
-    "supabase_anon_key": "Supabase Anon Key",
-    "auth_email": "E-mail para autenticacao",
-    "auth_password": "Senha para autenticacao",
-    "api_key": "API key fallback legado (opcional)",
-    "user_id": "User ID legado (opcional, fallback sem JWT)"
+    "coachpro_auth": "Coach Pro — login e sessão",
+    "kommo_instance_webhook_url": "Webhook Kommo CRM (URL completa copiada no app Coach Pro → Ajustes → Conexões → Kommo)"
+  },
+  "advanced": {
+    "title": "Coach Pro — conexão (login)"
   }
 }
