@@ -3,7 +3,7 @@
     "name": "widget.name",
     "description": "widget.description",
     "short_description": "widget.short_description",
-    "version": "2.5.2",
+    "version": "2.5.3",
     "interface_version": 2,
     "init_once": false,
     "locale": ["pt", "en", "es"],
@@ -20,17 +20,17 @@
       "pt": [
         "/images/banner_1600x557.jpeg",
         "/images/square_1600x1600.jpeg",
-        "/images/logo_main.png"
+        "/images/banner_1600x557.jpeg"
       ],
       "en": [
         "/images/banner_1600x557.jpeg",
         "/images/square_1600x1600.jpeg",
-        "/images/logo_main.png"
+        "/images/banner_1600x557.jpeg"
       ],
       "es": [
         "/images/banner_1600x557.jpeg",
         "/images/square_1600x1600.jpeg",
-        "/images/logo_main.png"
+        "/images/banner_1600x557.jpeg"
       ]
     }
   },
