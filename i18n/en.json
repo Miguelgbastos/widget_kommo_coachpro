@@ -2,7 +2,8 @@
   "widget": {
     "name": "Coach Pro AI",
     "short_description": "AI sales manager",
-    "description": "Lead card analysis with double authentication: Coach Pro login + Kommo OAuth in integration settings."
+    "description": "Lead card analysis with double authentication: Coach Pro login + Kommo OAuth in integration settings.",
+    "tour_description": "See how to analyze a lead inside Kommo after connecting Coach Pro and Kommo OAuth."
   },
   "settings": {
     "coachpro_auth": "Coach Pro — login & session",

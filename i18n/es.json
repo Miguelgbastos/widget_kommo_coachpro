@@ -2,7 +2,8 @@
   "widget": {
     "name": "Coach Pro AI",
     "short_description": "Gerente comercial con IA",
-    "description": "Análisis en la tarjeta del lead con autenticación doble: login Coach Pro + OAuth de Kommo en Configuración."
+    "description": "Análisis en la tarjeta del lead con autenticación doble: login Coach Pro + OAuth de Kommo en Configuración.",
+    "tour_description": "Vea cómo analizar el lead en Kommo tras conectar Coach Pro y OAuth de Kommo."
   },
   "settings": {
     "coachpro_auth": "Coach Pro — inicio de sesión",

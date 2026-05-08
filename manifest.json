@@ -13,6 +13,27 @@
       "email": "suporte@coachpro.ia.br"
     }
   },
+  "tour": {
+    "is_tour": true,
+    "tour_description": "widget.tour_description",
+    "tour_images": {
+      "pt": [
+        "/images/banner_1600x557.jpeg",
+        "/images/square_1600x1600.jpeg",
+        "/images/logo_main.png"
+      ],
+      "en": [
+        "/images/banner_1600x557.jpeg",
+        "/images/square_1600x1600.jpeg",
+        "/images/logo_main.png"
+      ],
+      "es": [
+        "/images/banner_1600x557.jpeg",
+        "/images/square_1600x1600.jpeg",
+        "/images/logo_main.png"
+      ]
+    }
+  },
   "locations": ["lcard-1", "settings", "advanced_settings"],
   "settings": {
     "kommo_instance_webhook_url": {
