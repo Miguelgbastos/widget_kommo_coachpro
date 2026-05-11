@@ -3,7 +3,7 @@
     "name": "widget.name",
     "description": "widget.description",
     "short_description": "widget.short_description",
-    "version": "2.5.3",
+    "version": "2.5.5",
     "interface_version": 2,
     "init_once": false,
     "locale": ["pt", "en", "es"],
@@ -11,27 +11,6 @@
     "support": {
       "link": "https://coachpro.ia.br/contato",
       "email": "suporte@coachpro.ia.br"
-    }
-  },
-  "tour": {
-    "is_tour": true,
-    "tour_description": "widget.tour_description",
-    "tour_images": {
-      "pt": [
-        "/images/banner_1600x557.jpeg",
-        "/images/square_1600x1600.jpeg",
-        "/images/banner_1600x557.jpeg"
-      ],
-      "en": [
-        "/images/banner_1600x557.jpeg",
-        "/images/square_1600x1600.jpeg",
-        "/images/banner_1600x557.jpeg"
-      ],
-      "es": [
-        "/images/banner_1600x557.jpeg",
-        "/images/square_1600x1600.jpeg",
-        "/images/banner_1600x557.jpeg"
-      ]
     }
   },
   "locations": ["lcard-1", "settings", "advanced_settings"],

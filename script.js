@@ -4,6 +4,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
   var INJECT_MARKER_ID = "wt-coachpro-auth-injected";
   var BRIDGE_MSG_TYPE = "COACHPRO_KOMMO_WIDGET_AUTH";
   var KOMMO_OAUTH_MSG_TYPE = "COACHPRO_KOMMO_OAUTH_DONE";
+  var ANALYSIS_CACHE_KEY_PREFIX = "coachpro_kommo_lead_analysis_v1";
 
   var COACHPRO_APP_ORIGIN = "https://app.coachpro.ia.br";
   var COACHPRO_PUBLIC_CONTACT_URL = "https://coachpro.ia.br/contato";
@@ -34,6 +35,19 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
     return v == null ? "" : String(v).trim();
   };
 
+  var normalizeEpochSeconds = function (value) {
+    if (value == null || value === "") return 0;
+    var numeric = Number(value);
+    if (Number.isFinite(numeric) && numeric > 0) {
+      return numeric > 1e12 ? Math.floor(numeric / 1000) : Math.floor(numeric);
+    }
+    var parsedMs = Date.parse(String(value));
+    if (Number.isFinite(parsedMs) && parsedMs > 0) {
+      return Math.floor(parsedMs / 1000);
+    }
+    return 0;
+  };
+
   var detectKommoSubdomain = function () {
     try {
       var host = trimStr(window.location.hostname).toLowerCase();
@@ -50,8 +64,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       if (!raw) return null;
       var parsed = JSON.parse(raw);
       if (!parsed || !parsed.access_token) return null;
-      var exp = Number(parsed.expires_at) || 0;
-      if (exp && Date.now() / 1000 > exp - 60) return null;
+      parsed.expires_at = normalizeEpochSeconds(parsed.expires_at);
       return parsed;
     } catch (e) {
       return null;
@@ -64,7 +77,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       JSON.stringify({
         access_token: payload.access_token,
         refresh_token: payload.refresh_token || "",
-        expires_at: Number(payload.expires_at) || 0,
+        expires_at: normalizeEpochSeconds(payload.expires_at),
         user_id: trimStr(payload.user_id),
         user_email: trimStr(payload.user_email),
         captured_at: new Date().toISOString(),
@@ -276,6 +289,96 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
     return "";
   };
 
+  var getCurrentLeadId = function () {
+    try {
+      var card = AMOCRM.data.current_card;
+      var leadId = Number(card && card.id);
+      return Number.isFinite(leadId) && leadId > 0 ? leadId : 0;
+    } catch (e) {
+      return 0;
+    }
+  };
+
+  var buildAnalysisCacheKey = function (leadId) {
+    var subdomain = detectKommoSubdomain() || "default";
+    return ANALYSIS_CACHE_KEY_PREFIX + ":" + subdomain + ":" + String(leadId || 0);
+  };
+
+  var saveLeadAnalysisCache = function (leadId, output) {
+    if (!leadId || !output || typeof output !== "object") return;
+    try {
+      localStorage.setItem(
+        buildAnalysisCacheKey(leadId),
+        JSON.stringify({
+          lead_id: leadId,
+          saved_at: new Date().toISOString(),
+          output: output,
+        }),
+      );
+    } catch (e) {}
+  };
+
+  var readLeadAnalysisCache = function (leadId) {
+    if (!leadId) return null;
+    try {
+      var raw = localStorage.getItem(buildAnalysisCacheKey(leadId));
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !parsed.output || typeof parsed.output !== "object") return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  var renderCachedLeadAnalysisIfAny = function () {
+    var leadId = getCurrentLeadId();
+    if (!leadId) return;
+    var cached = readLeadAnalysisCache(leadId);
+    if (!cached || !cached.output) return;
+    var $result = $("#wt-analysis-result");
+    if (!$result.length) return;
+    var info = cached.saved_at
+      ? '<div style="margin-top:8px;font-size:10px;color:#2f855a;">🟢 Última análise carregada automaticamente (' +
+        escapeHtml(new Date(cached.saved_at).toLocaleString("pt-BR")) +
+        ").</div>"
+      : "";
+    $result.html(renderDetailedAnalysisHtml(cached.output) + info);
+  };
+
+  var renderDetailedAnalysisHtml = function (output) {
+    if (!output || typeof output !== "object") {
+      return '<div style="white-space:pre-wrap;">Sem saída de análise detalhada.</div>';
+    }
+    var bant = output.bant && typeof output.bant === "object" ? output.bant : {};
+    return (
+      '<div style="font-size:12px;color:#1f2937;line-height:1.45;background:#f0fff4;border:1px solid #9ae6b4;border-radius:8px;padding:10px;">' +
+      '<div style="margin-bottom:8px;color:#22543d;"><b>🧠 Perfil DISC:</b><br>' +
+      escapeHtml(output.perfil_disc || "Não identificado") +
+      "</div>" +
+      '<div style="margin-bottom:8px;color:#22543d;"><b>📊 BANT:</b><br>' +
+      "- Budget: " +
+      escapeHtml(bant.budget || "Não identificado") +
+      "<br>- Authority: " +
+      escapeHtml(bant.authority || "Não identificado") +
+      "<br>- Need: " +
+      escapeHtml(bant.need || "Não identificado") +
+      "<br>- Timeline: " +
+      escapeHtml(bant.timeline || "Não identificado") +
+      "</div>" +
+      '<div style="margin-bottom:8px;color:#22543d;"><b>🎯 Dor real:</b><br>' +
+      escapeHtml(output.dor_real || "Não identificada") +
+      "</div>" +
+      '<div style="margin-bottom:8px;color:#22543d;"><b>⚠️ Erros de conversão:</b><br>' +
+      escapeHtml(output.erros_conversao || "Não identificado") +
+      "</div>" +
+      '<div style="color:#22543d;"><b>✅ Próxima ação:</b><br>' +
+      escapeHtml(output.proxima_acao || "Não identificada") +
+      "</div>" +
+      "</div>"
+    );
+  };
+
   var bindSettingsButtons = function () {
     $(document)
       .off("click" + EVT_NS, "#wt-settings-btn-coachpro-auth")
@@ -350,6 +453,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
           },
           {},
         );
+        renderCachedLeadAnalysisIfAny();
         return true;
       },
       init: function () {
@@ -411,15 +515,8 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
               success: function (res) {
                 var data = typeof res === "string" ? JSON.parse(res) : res;
                 if (data && data.output) {
-                  var output = data.output;
-                  $result.html(
-                    '<div><b>Perfil DISC:</b> ' +
-                      escapeHtml(output.perfil_disc || "N/A") +
-                      "</div>" +
-                      '<div style="margin-top:6px;"><b>Próxima ação:</b> ' +
-                      escapeHtml(output.proxima_acao || "N/A") +
-                      "</div>",
-                  );
+                  saveLeadAnalysisCache(leadId, data.output);
+                  $result.html(renderDetailedAnalysisHtml(data.output));
                 } else {
                   $result.html(
                     '<div style="white-space:pre-wrap;">' +
