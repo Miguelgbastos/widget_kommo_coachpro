@@ -10,6 +10,8 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
   var COACHPRO_PUBLIC_CONTACT_URL = "https://coachpro.ia.br/contato";
   var COACHPRO_PUBLIC_LEGAL_URL = "https://coachpro.ia.br/legal";
   var ANALYZE_URL = COACHPRO_APP_ORIGIN + "/api/kommo/widget/analyze";
+  var SESSION_REFRESH_URL =
+    COACHPRO_APP_ORIGIN + "/api/kommo/widget/session/refresh";
   var BRIDGE_PATH = "/kommo-widget-bridge";
   var KOMMO_OAUTH_START_PATH = "/api/integrations/kommo/oauth/start";
   var KOMMO_OAUTH_STATUS_PATH = "/api/integrations/kommo/oauth/status";
@@ -83,6 +85,45 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
         captured_at: new Date().toISOString(),
       }),
     );
+  };
+
+  var refreshCoachProSession = function (done) {
+    var auth = readAuthSession();
+    if (!auth || !auth.refresh_token) {
+      if (done) done(null, null);
+      return;
+    }
+    $.ajax({
+      url: SESSION_REFRESH_URL,
+      method: "POST",
+      timeout: 20000,
+      dataType: "json",
+      contentType: "application/json",
+      data: JSON.stringify({
+        refresh_token: auth.refresh_token,
+      }),
+      success: function (res) {
+        var next = res && res.session ? res.session : null;
+        if (next && next.access_token) {
+          saveAuthSession({
+            access_token: next.access_token,
+            refresh_token: next.refresh_token || auth.refresh_token,
+            expires_at: next.expires_at,
+            user_id: next.user_id || auth.user_id,
+            user_email: next.user_email || auth.user_email,
+          });
+          if (done) done(null, readAuthSession());
+          return;
+        }
+        if (done) done("Sessão renovada inválida.", null);
+      },
+      error: function (xhr) {
+        var msg =
+          (xhr && xhr.responseJSON && xhr.responseJSON.error) ||
+          "Falha ao renovar sessão da Coach Pro.";
+        if (done) done(msg, null);
+      },
+    });
   };
 
   var openCoachProAuthPopup = function () {
@@ -214,6 +255,9 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
     if (kommoOauthState.status === "linked_to_other_user") {
       return '<div style="margin-top:8px;padding:8px;border:1px solid #f6ad55;background:#fffaf0;border-radius:6px;font-size:11px;color:#9c4221;"><b>Kommo OAuth:</b> conectado em outro usuário Coach Pro. Faça login na conta correta e reconecte.</div>';
     }
+    if (kommoOauthState.status === "missing_owner") {
+      return '<div style="margin-top:8px;padding:8px;border:1px solid #f6ad55;background:#fffaf0;border-radius:6px;font-size:11px;color:#9c4221;"><b>Kommo OAuth:</b> sem vínculo Coach Pro. Faça login na Coach Pro e reconecte o OAuth.</div>';
+    }
     if (kommoOauthState.status === "expired") {
       return '<div style="margin-top:8px;padding:8px;border:1px solid #f6ad55;background:#fffaf0;border-radius:6px;font-size:11px;color:#9c4221;"><b>Kommo OAuth:</b> expirado. Clique em "Autenticar com a Kommo OAuth".</div>';
     }
@@ -239,7 +283,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       (auth ? "Reautenticar na Coach Pro" : "Entrar na Coach Pro") +
       "</button>" +
       '<button type="button" id="wt-settings-btn-kommo-oauth" style="margin-top:8px;width:100%;padding:10px;background:#0f62fe;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:12px;">Autenticar com a Kommo OAuth</button>' +
-      '<p style="font-size:10px;color:#718096;margin-top:8px;line-height:1.35;">1) Login Coach Pro 2) Autenticar com a Kommo OAuth 3) Salvar webhook no campo acima.</p>' +
+      '<p style="font-size:10px;color:#718096;margin-top:8px;line-height:1.35;">Configuração inicial (uma vez): 1) Login Coach Pro 2) Autenticar com a Kommo OAuth 3) Salvar webhook. Após isso, os demais usuários da conta Kommo podem usar o widget sem reautenticar.</p>' +
       buildComplianceFooterHtml() +
       "</div>"
     );
@@ -273,7 +317,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
     }
     var auth = readAuthSession();
     if (!auth || !auth.access_token) {
-      return "Faça login na Coach Pro nas configurações do widget.";
+      return "Faça login na Coach Pro (Configurações do widget).";
     }
     if (!kommoOauthState.connected) {
       return "Conecte o OAuth da Kommo (botão azul) antes de analisar.";
@@ -343,15 +387,20 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
         escapeHtml(new Date(cached.saved_at).toLocaleString("pt-BR")) +
         ").</div>"
       : "";
-    $result.html(renderDetailedAnalysisHtml(cached.output) + info);
+    $result.html(renderDetailedAnalysisHtml(cached.output, { fallback_used: false }) + info);
   };
 
-  var renderDetailedAnalysisHtml = function (output) {
+  var renderDetailedAnalysisHtml = function (output, meta) {
     if (!output || typeof output !== "object") {
       return '<div style="white-space:pre-wrap;">Sem saída de análise detalhada.</div>';
     }
     var bant = output.bant && typeof output.bant === "object" ? output.bant : {};
+    var fallbackBanner =
+      meta && meta.fallback_used
+        ? '<div style="margin-bottom:8px;padding:8px;border:1px solid #f6ad55;background:#fffaf0;border-radius:6px;font-size:11px;color:#9c4221;">Análise gerada com fallback da IA. Revise os pontos manualmente.</div>'
+        : "";
     return (
+      fallbackBanner +
       '<div style="font-size:12px;color:#1f2937;line-height:1.45;background:#f0fff4;border:1px solid #9ae6b4;border-radius:8px;padding:10px;">' +
       '<div style="margin-bottom:8px;color:#22543d;"><b>🧠 Perfil DISC:</b><br>' +
       escapeHtml(output.perfil_disc || "Não identificado") +
@@ -434,6 +483,8 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
     });
   };
 
+  var analyzeInFlight = false;
+
   var CustomWidget = function () {
     var self = this;
     this.callbacks = {
@@ -473,6 +524,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
         $(document)
           .off("click" + EVT_NS, "#wt-btn-analyze")
           .on("click" + EVT_NS, "#wt-btn-analyze", function () {
+            if (analyzeInFlight) return;
             var $btn = $(this);
             var $result = $("#wt-analysis-result");
             var settings = self.get_settings();
@@ -494,54 +546,111 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
             var leadId = AMOCRM.data.current_card.id;
             var subdomain = detectKommoSubdomain();
             var idempotencyKey = "kommo:" + leadId + ":" + new Date().toISOString();
+            analyzeInFlight = true;
             $btn.prop("disabled", true).text("ESCANEANDO...");
             $result.html("<div>Lendo conversa visível e processando...</div>");
 
-            $.ajax({
-              url: ANALYZE_URL,
-              method: "POST",
-              timeout: 45000,
-              headers: { Authorization: "Bearer " + session.access_token },
-              contentType: "application/json",
-              data: JSON.stringify({
-                lead_id: leadId,
-                lead_name: parseLeadName(),
-                historico_bruto: historico,
-                idempotency_key: idempotencyKey,
-                user_id: session.user_id,
-                kommo_subdomain: subdomain,
-                kommo_referer: window.location.hostname,
-              }),
-              success: function (res) {
-                var data = typeof res === "string" ? JSON.parse(res) : res;
-                if (data && data.output) {
-                  saveLeadAnalysisCache(leadId, data.output);
-                  $result.html(renderDetailedAnalysisHtml(data.output));
-                } else {
-                  $result.html(
-                    '<div style="white-space:pre-wrap;">' +
-                      escapeHtml(JSON.stringify(data)) +
-                      "</div>",
-                  );
-                }
-              },
-              error: function (xhr, status) {
-                if (status === "timeout") {
-                  $result.html(
-                    '<b style="color:orange;">A análise demorou além do limite do widget.</b>',
-                  );
-                } else {
+            var runAnalyze = function (activeSession, retryAllowed) {
+              var unlockOnComplete = true;
+              var headers = {};
+              if (activeSession && activeSession.access_token) {
+                headers.Authorization = "Bearer " + activeSession.access_token;
+                headers["X-CoachPro-Refresh-Token"] =
+                  activeSession.refresh_token || "";
+              }
+              $.ajax({
+                url: ANALYZE_URL,
+                method: "POST",
+                timeout: 90000,
+                headers: headers,
+                contentType: "application/json",
+                data: JSON.stringify({
+                  lead_id: leadId,
+                  lead_name: parseLeadName(),
+                  historico_bruto: historico,
+                  idempotency_key: idempotencyKey,
+                  user_id: activeSession && activeSession.user_id ? activeSession.user_id : "",
+                  refresh_token:
+                    activeSession && activeSession.refresh_token
+                      ? activeSession.refresh_token
+                      : "",
+                  kommo_subdomain: subdomain,
+                  kommo_referer: window.location.hostname,
+                }),
+                success: function (res) {
+                  var data = typeof res === "string" ? JSON.parse(res) : res;
+                  if (data && data.refreshed_session && data.refreshed_session.access_token) {
+                    saveAuthSession(data.refreshed_session);
+                  }
+                  if (data && data.output) {
+                    saveLeadAnalysisCache(leadId, data.output);
+                    $result.html(
+                      renderDetailedAnalysisHtml(data.output, {
+                        fallback_used: !!(data && data.fallback_used),
+                      }),
+                    );
+                  } else {
+                    $result.html(
+                      '<div style="white-space:pre-wrap;">' +
+                        escapeHtml(JSON.stringify(data)) +
+                        "</div>",
+                    );
+                  }
+                },
+                error: function (xhr, status) {
+                  if (status === "timeout") {
+                    $result.html(
+                      '<b style="color:orange;">A análise demorou além do limite do widget.</b>',
+                    );
+                    return;
+                  }
+
                   var msg = "Erro ao analisar lead.";
                   if (xhr && xhr.responseJSON && xhr.responseJSON.error) {
                     msg = xhr.responseJSON.error;
                   }
+                  var needsRefresh =
+                    retryAllowed &&
+                    (msg.toLowerCase().indexOf("jwt inválido") >= 0 ||
+                      msg.toLowerCase().indexOf("jwt inválido ou expirado") >= 0 ||
+                      msg.toLowerCase().indexOf("expirado") >= 0);
+                  if (
+                    needsRefresh &&
+                    activeSession &&
+                    activeSession.refresh_token
+                  ) {
+                    unlockOnComplete = false;
+                    $btn.prop("disabled", true).text("RENOVANDO SESSÃO...");
+                    refreshCoachProSession(function (refreshErr, refreshed) {
+                      if (refreshErr || !refreshed || !refreshed.access_token) {
+                        $result.html(
+                          '<b style="color:red;">' +
+                            escapeHtml(
+                              refreshErr ||
+                                "Sessão expirada. Faça login novamente no widget.",
+                            ) +
+                            "</b>",
+                        );
+                        $btn.prop("disabled", false).text("REANALISAR");
+                        return;
+                      }
+                      $btn.prop("disabled", true).text("REANALISANDO...");
+                      runAnalyze(refreshed, false);
+                    });
+                    return;
+                  }
+
                   $result.html('<b style="color:red;">' + escapeHtml(msg) + "</b>");
-                }
-              },
-              complete: function () {
-                $btn.prop("disabled", false).text("REANALISAR");
-              },
-            });
+                },
+                complete: function () {
+                  analyzeInFlight = false;
+                  if (unlockOnComplete) {
+                    $btn.prop("disabled", false).text("REANALISAR");
+                  }
+                },
+              });
+            };
+            runAnalyze(session || null, true);
           });
         return true;
       },
