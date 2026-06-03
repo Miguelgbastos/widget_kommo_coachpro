@@ -348,6 +348,65 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
     return options;
   };
 
+  var normalizeKommoLabelKey = function (value) {
+    return String(value || "")
+      .normalize("NFKC")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  };
+
+  var normalizeKommoUsersForDropdown = function (rows) {
+    var byId = {};
+    var apiRows = Array.isArray(rows) ? rows : [];
+
+    for (var i = 0; i < apiRows.length; i++) {
+      var r = apiRows[i] || {};
+      var id = Number(r.id);
+      if (!Number.isFinite(id) || id <= 0) continue;
+      if (r.is_active !== true) continue;
+      if (byId[id]) continue;
+      byId[id] = {
+        id: id,
+        name: trimStr(r.name) || "Usuário " + id,
+        email: trimStr(r.email) || null,
+        is_active: true,
+      };
+    }
+
+    var ids = Object.keys(byId)
+      .map(function (k) {
+        return Number(k);
+      })
+      .sort(function (a, b) {
+        return a - b;
+      });
+
+    var options = [];
+    var seenEmails = {};
+    var seenNames = {};
+
+    for (var j = 0; j < ids.length; j++) {
+      var u = byId[ids[j]];
+      var emailKey = u.email ? u.email.toLowerCase() : "";
+      if (emailKey && seenEmails[emailKey]) continue;
+
+      var nameKey = normalizeKommoLabelKey(u.name);
+      if (!nameKey) nameKey = "usuario " + u.id;
+      if (seenNames[nameKey]) continue;
+
+      if (emailKey) seenEmails[emailKey] = true;
+      seenNames[nameKey] = true;
+      options.push(u);
+    }
+
+    options.sort(function (a, b) {
+      return String(a.name || "").localeCompare(String(b.name || ""), "pt-BR");
+    });
+
+    return options;
+  };
+
   var loadAccountMembersFull = function (done) {
     var auth = readAuthSession();
     if (!auth || !auth.access_token) {
@@ -390,7 +449,10 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       data: { kommo_subdomain: detectKommoSubdomain() },
       success: function (res) {
         teamState.account = res && res.account ? res.account : null;
-        teamState.members = res && res.members ? res.members : [];
+        teamState.members = normalizeMembersForDropdown(
+          res && res.members ? res.members : [],
+          teamState.account,
+        );
         teamState.mappings = res && res.mappings ? res.mappings : [];
         syncTeamPermissionsFromAccount();
         teamState.error = "";
@@ -425,7 +487,9 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       dataType: "json",
       data: { kommo_subdomain: detectKommoSubdomain() },
       success: function (res) {
-        teamState.kommoUsers = res && res.users ? res.users : [];
+        teamState.kommoUsers = normalizeKommoUsersForDropdown(
+          res && res.users ? res.users : [],
+        );
         if (done) done(null);
       },
       error: function (xhr) {
@@ -577,8 +641,15 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i] || {};
       var kommoOpts = '<option value="">— Usuário Kommo —</option>';
+      var seenKommoOptionIds = {};
+      var seenKommoOptionNames = {};
       for (var k = 0; k < kommoUsers.length; k++) {
         var ku = kommoUsers[k];
+        if (seenKommoOptionIds[ku.id]) continue;
+        var kommoNameKey = normalizeKommoLabelKey(ku.name);
+        if (kommoNameKey && seenKommoOptionNames[kommoNameKey]) continue;
+        seenKommoOptionIds[ku.id] = true;
+        if (kommoNameKey) seenKommoOptionNames[kommoNameKey] = true;
         var sel =
           Number(row.kommo_user_id) === Number(ku.id) ? " selected" : "";
         kommoOpts +=
@@ -1013,7 +1084,17 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
             can_view_dashboard: true,
           }),
           success: function (res) {
-            teamState.members = res && res.members ? res.members : teamState.members;
+            if (res && res.members && res.members.length) {
+              teamState.members = normalizeMembersForDropdown(
+                res.members,
+                teamState.account,
+              );
+            } else {
+              loadAccountMembersFull(function () {
+                scheduleMountSettings();
+              });
+              return;
+            }
             $("#wt-new-member-email").val("");
             $("#wt-new-member-password").val("");
             $status.html('<span style="color:#276749;">Usuário criado com sucesso.</span>');
