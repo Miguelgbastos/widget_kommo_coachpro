@@ -190,13 +190,17 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
     var auth = readAuthSession();
     var subdomain = detectKommoSubdomain();
     if (!auth || !auth.user_id) {
-      alert("Faça login na Coach Pro antes de conectar o OAuth da Kommo.");
+      kommoOauthState.error =
+        "Faça login na Coach Pro antes de conectar o OAuth da Kommo.";
+      scheduleMountSettings();
       return;
     }
     if (!subdomain) {
-      alert("Subdomínio Kommo não detectado.");
+      kommoOauthState.error = "Subdomínio Kommo não detectado.";
+      scheduleMountSettings();
       return;
     }
+    kommoOauthState.error = "";
     var url =
       COACHPRO_APP_ORIGIN +
       KOMMO_OAUTH_START_PATH +
