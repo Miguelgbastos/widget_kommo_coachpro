@@ -253,8 +253,8 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
 
   var getCurrentKommoUser = function () {
     try {
-      if (typeof AMOCRM !== "undefined" && AMOCRM.constant) {
-        var user = AMOCRM.constant("user");
+      if (typeof APP !== "undefined" && APP.constant) {
+        var user = APP.constant("user");
         if (user && user.id) {
           return {
             id: Number(user.id),
@@ -923,7 +923,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
 
   var parseLeadName = function () {
     try {
-      var card = AMOCRM.data.current_card;
+      var card = APP.data.current_card;
       if (card && card.name) return trimStr(card.name);
     } catch (e) {}
     return "";
@@ -931,7 +931,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
 
   var getCurrentLeadId = function () {
     try {
-      var card = AMOCRM.data.current_card;
+      var card = APP.data.current_card;
       var leadId = Number(card && card.id);
       return Number.isFinite(leadId) && leadId > 0 ? leadId : 0;
     } catch (e) {
@@ -1238,7 +1238,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
               return;
             }
 
-            var leadId = AMOCRM.data.current_card.id;
+            var leadId = APP.data.current_card.id;
             var subdomain = detectKommoSubdomain();
             var kommoUser = getCurrentKommoUser();
             var workspaceUserId =
