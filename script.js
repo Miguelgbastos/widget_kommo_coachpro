@@ -13,7 +13,6 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
   var SESSION_REFRESH_URL =
     COACHPRO_APP_ORIGIN + "/api/kommo/widget/session/refresh";
   var BRIDGE_PATH = "/kommo-widget-bridge";
-  var KOMMO_OAUTH_START_PATH = "/api/integrations/kommo/oauth/start";
   var KOMMO_OAUTH_STATUS_PATH = "/api/integrations/kommo/oauth/status";
   var TEAM_BOOTSTRAP_URL = COACHPRO_APP_ORIGIN + "/api/kommo/widget/team/bootstrap";
   var TEAM_KOMMO_USERS_URL = COACHPRO_APP_ORIGIN + "/api/kommo/widget/team/kommo-users";
@@ -186,32 +185,12 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
     );
   };
 
-  var openKommoOAuthPopup = function () {
-    var auth = readAuthSession();
-    var subdomain = detectKommoSubdomain();
-    if (!auth || !auth.user_id) {
-      kommoOauthState.error =
-        "Faça login na Coach Pro antes de conectar o OAuth da Kommo.";
-      scheduleMountSettings();
-      return;
-    }
-    if (!subdomain) {
-      kommoOauthState.error = "Subdomínio Kommo não detectado.";
-      scheduleMountSettings();
-      return;
-    }
-    kommoOauthState.error = "";
-    var url =
-      COACHPRO_APP_ORIGIN +
-      KOMMO_OAUTH_START_PATH +
-      "?coachpro_user_id=" +
-      encodeURIComponent(auth.user_id) +
-      "&subdomain=" +
-      encodeURIComponent(subdomain);
-    window.open(
-      url,
-      "coachpro_kommo_marketplace_oauth",
-      "scrollbars=yes,resizable=yes,width=860,height=700",
+  var buildKommoOAuthInstructionsHtml = function () {
+    return (
+      '<div style="margin-top:8px;padding:10px;border:1px solid #bee3f8;background:#ebf8ff;border-radius:6px;font-size:11px;color:#2a4365;line-height:1.45;">' +
+      "<b>Kommo OAuth:</b> autorize esta integração na aba <b>Autorização</b> no topo desta janela (nativa do Kommo). " +
+      "Não use outro fluxo OAuth externo — isso instalaria outra versão da integração." +
+      "</div>"
     );
   };
 
@@ -610,7 +589,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       return '<div style="margin-top:8px;padding:8px;border:1px solid #f6ad55;background:#fffaf0;border-radius:6px;font-size:11px;color:#9c4221;"><b>Kommo OAuth:</b> sem vínculo Coach Pro. Faça login na Coach Pro e reconecte o OAuth.</div>';
     }
     if (kommoOauthState.status === "expired") {
-      return '<div style="margin-top:8px;padding:8px;border:1px solid #f6ad55;background:#fffaf0;border-radius:6px;font-size:11px;color:#9c4221;"><b>Kommo OAuth:</b> expirado. Clique em "Autenticar com a Kommo OAuth".</div>';
+      return '<div style="margin-top:8px;padding:8px;border:1px solid #f6ad55;background:#fffaf0;border-radius:6px;font-size:11px;color:#9c4221;"><b>Kommo OAuth:</b> expirado. Reautorize na aba <b>Autorização</b> desta integração.</div>';
     }
     if (kommoOauthState.status === "processing") {
       return '<div style="margin-top:8px;padding:8px;border:1px solid #90cdf4;background:#ebf8ff;border-radius:6px;font-size:11px;color:#2a4365;"><b>Kommo OAuth:</b> processando retorno de autenticação...</div>';
@@ -620,7 +599,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
         escapeHtml(kommoOauthState.error) +
         "</div>";
     }
-    return '<div style="margin-top:8px;padding:8px;border:1px solid #feb2b2;background:#fff5f5;border-radius:6px;font-size:11px;color:#c53030;"><b>Kommo OAuth:</b> não conectado.</div>';
+    return '<div style="margin-top:8px;padding:8px;border:1px solid #feb2b2;background:#fff5f5;border-radius:6px;font-size:11px;color:#c53030;"><b>Kommo OAuth:</b> não conectado. Autorize na aba <b>Autorização</b> desta integração.</div>';
   };
 
   var getSettingsTab = function () {
@@ -830,7 +809,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       '">Configurações</button>' +
       '<button type="button" class="wt-tab-btn" data-tab="auth" style="padding:8px 4px;border:none;background:transparent;cursor:pointer;font-size:12px;' +
       tabAuthStyle +
-      '">Autorização</button>' +
+      '">Equipe Kommo</button>' +
       "</div>" +
       '<div id="wt-tab-config"' +
       configPanel +
@@ -838,10 +817,10 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       '<div style="font-weight:bold;margin-bottom:10px;color:#00aeef;">Coach Pro — CRM Kommo</div>' +
       formatCoachProSummary(auth) +
       formatKommoOAuthSummary() +
+      buildKommoOAuthInstructionsHtml() +
       '<button type="button" id="wt-settings-btn-coachpro-auth" style="margin-top:10px;width:100%;padding:10px;background:#1a1a1a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:12px;">' +
       (auth ? "Reautenticar na Coach Pro" : "Entrar na Coach Pro") +
       "</button>" +
-      '<button type="button" id="wt-settings-btn-kommo-oauth" style="margin-top:8px;width:100%;padding:10px;background:#0f62fe;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:12px;">Autenticar com a Kommo OAuth</button>' +
       (teamState.error
         ? '<div style="margin-top:8px;padding:8px;border:1px solid #feb2b2;background:#fff5f5;border-radius:6px;font-size:10px;color:#c53030;">' +
           escapeHtml(teamState.error) +
@@ -849,7 +828,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
         : "") +
       buildCreateMemberSection() +
       buildUserMappingSection() +
-      '<p style="font-size:10px;color:#718096;margin-top:10px;line-height:1.35;">1) Administrador: login Coach Pro + OAuth Kommo + webhook. 2) Associar membros da equipe aos usuários Kommo. 3) Cada membro pode entrar com seu login Coach Pro no widget para analisar.</p>' +
+      '<p style="font-size:10px;color:#718096;margin-top:10px;line-height:1.35;">1) Administrador: login Coach Pro + aba Autorização (Kommo) + webhook. 2) Associar membros da equipe aos usuários Kommo. 3) Cada membro pode entrar com seu login Coach Pro no widget para analisar.</p>' +
       "</div>" +
       '<div id="wt-tab-auth"' +
       authPanel +
@@ -909,7 +888,7 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       return "Configure o webhook no campo Webhook Kommo CRM.";
     }
     if (!kommoOauthState.connected) {
-      return "Conecte o OAuth da Kommo (botão azul) antes de analisar.";
+      return "Autorize o Kommo na aba Autorização desta integração (topo da janela) antes de analisar.";
     }
     var session = readAuthSession();
     if (!session || !session.access_token) {
@@ -1028,11 +1007,6 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       .off("click" + EVT_NS, "#wt-settings-btn-coachpro-auth")
       .on("click" + EVT_NS, "#wt-settings-btn-coachpro-auth", function () {
         openCoachProAuthPopup();
-      });
-    $(document)
-      .off("click" + EVT_NS, "#wt-settings-btn-kommo-oauth")
-      .on("click" + EVT_NS, "#wt-settings-btn-kommo-oauth", function () {
-        openKommoOAuthPopup();
       });
     $(document)
       .off("click" + EVT_NS, ".wt-tab-btn")
@@ -1375,22 +1349,6 @@ define(["jquery", "underscore", "twigjs"], function ($, _, Twig) {
       },
       settings: function () {
         fetchKommoOAuthStatus(scheduleMountSettings);
-        return true;
-      },
-      advancedSettings: function () {
-        self.render_template(
-          {
-            caption: { class_name: "wt-coachpro-advanced-caption" },
-            body: "",
-            render:
-              '<div class="wt-coachpro-advanced-settings" style="padding:8px 4px 28px;max-width:640px;font-family:sans-serif;">' +
-              '<p style="font-size:12px;color:#4a5568;">Conecte Coach Pro e Kommo OAuth aqui se necessário.</p>' +
-              buildSettingsMarkup() +
-              "</div>",
-          },
-          {},
-        );
-        bindSettingsButtons();
         return true;
       },
       onSave: function () {

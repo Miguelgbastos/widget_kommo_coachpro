@@ -7,8 +7,5 @@
   "settings": {
     "coachpro_auth": "Coach Pro — login e sessão",
     "kommo_instance_webhook_url": "Webhook Kommo CRM (URL completa copiada no app Coach Pro → Ajustes → Conexões → Kommo)"
-  },
-  "advanced": {
-    "title": "Coach Pro — conexão (login)"
   }
 }
