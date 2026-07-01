@@ -1,8 +1,8 @@
 {
   "widget": {
     "name": "Coach Pro AI",
-    "short_description": "AI sales manager",
-    "description": "Lead card analysis with double authentication: Coach Pro login + Kommo OAuth in integration settings."
+    "short_description": "Manage your Leads with Artificial Intelligence",
+    "description": "Coach Pro AI connects Kommo to your AI sales manager. On the lead card, analyze conversations in one click and get DISC profile, BANT qualification, real pain points, conversion errors, and recommended next action. Multi-user support for sales teams."
   },
   "settings": {
     "coachpro_auth": "Coach Pro — login & session",
